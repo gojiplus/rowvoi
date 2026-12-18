@@ -394,8 +394,15 @@ class RowVoiModel:
                 if cost <= 0:
                     raise ValueError("feature costs must be positive")
                 score = voi / cost if cost > 0 else 0.0
-            # Compare against current best
-            if best_suggestion is None:
+            # Keep the higher score; break ties lexicographically by column.
+            if (
+                best_suggestion is None
+                or score > best_score + 1e-12
+                or (
+                    abs(score - best_score) < 1e-12
+                    and str(col) < str(best_suggestion.col)
+                )
+            ):
                 best_suggestion = FeatureSuggestion(
                     col=col,
                     score=score,
@@ -410,40 +417,6 @@ class RowVoiModel:
                     },
                 )
                 best_score = score
-            else:
-                if score > best_score + 1e-12:
-                    best_suggestion = FeatureSuggestion(
-                        col=col,
-                        score=score,
-                        expected_voi=voi,
-                        marginal_cost=(
-                            feature_costs.get(col, 1.0) if feature_costs else 1.0
-                        ),
-                        debug={
-                            "entropy_before": h_prior,
-                            "entropy_after": h_cond,
-                            "normalized_voi": normalized_voi,
-                        },
-                    )
-                    best_score = score
-                elif abs(score - best_score) < 1e-12 and str(col) < str(
-                    best_suggestion.col
-                ):
-                    # tie-break lexicographically
-                    best_suggestion = FeatureSuggestion(
-                        col=col,
-                        score=score,
-                        expected_voi=voi,
-                        marginal_cost=(
-                            feature_costs.get(col, 1.0) if feature_costs else 1.0
-                        ),
-                        debug={
-                            "entropy_before": h_prior,
-                            "entropy_after": h_cond,
-                            "normalized_voi": normalized_voi,
-                        },
-                    )
-                    best_score = score
         return best_suggestion
 
     def run_acquisition(
