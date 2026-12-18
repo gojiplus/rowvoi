@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "rowvoi"
-description = "Interactive disambiguation of rows in a dataset using value-of-information policies"
+description = "Find the fewest columns that tell rows apart, and which column to ask about next to identify a record"
 readme = "README.md"
 authors = [
     { name = "Gaurav Sood" }
@@ -48,6 +48,7 @@ Homepage = "https://github.com/gojiplus/rowvoi"
 Repository = "https://github.com/gojiplus/rowvoi"
 Issues = "https://github.com/gojiplus/rowvoi/issues"
 Documentation = "https://gojiplus.github.io/rowvoi/"
+Changelog = "https://github.com/gojiplus/rowvoi/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 optimization = [
