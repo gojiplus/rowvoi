@@ -52,7 +52,7 @@ Changelog = "https://github.com/gojiplus/rowvoi/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 optimization = [
-    "pulp[cbc]>=4.0",
+    "pulp[cbc]>=4.3.1",
 ]
 claude = [
     "anthropic>=2.20.0",
