@@ -1,4 +1,4 @@
-# rowvoi: Minimal keys and row-wise value-of-information for disambiguating tabular records
+# rowvoi: the fewest columns that tell rows apart
 
 [![PyPI version](https://img.shields.io/pypi/v/rowvoi.svg)](https://pypi.org/project/rowvoi/)
 [![CI](https://github.com/gojiplus/rowvoi/actions/workflows/ci.yml/badge.svg)](https://github.com/gojiplus/rowvoi/actions/workflows/ci.yml)
