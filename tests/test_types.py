@@ -259,7 +259,7 @@ class TestFeatureSuggestion:
 
         # With zero cost (edge case)
         suggestion = FeatureSuggestion(col="A", score=2.0, marginal_cost=0.0)
-        assert suggestion.cost_adjusted_score == 2.0
+        assert suggestion.cost_adjusted_score == np.inf
 
         # With None cost
         suggestion = FeatureSuggestion(col="A", score=2.0, marginal_cost=None)

@@ -10,7 +10,8 @@ from collections.abc import Hashable
 RowIndex = Hashable
 """Alias for row indices within a pandas DataFrame.
 
-Can be int for positional indexing or any hashable for label-based indexing.
+Use zero-based integer positions for DataFrame operations. Standalone
+candidate states may also carry hashable identifiers.
 """
 
 ColName = Hashable

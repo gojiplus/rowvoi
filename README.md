@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Documentation](https://img.shields.io/badge/docs-latest-brightgreen.svg)](https://gojiplus.github.io/rowvoi/)
 
-**RowVoi** is a Python library for **interactive row disambiguation** in tabular data. It helps you find the minimal set of columns needed to distinguish rows, and suggests which column to query next to reduce ambiguity most efficiently.
+**RowVoi** is a Python library for **interactive row disambiguation** in tabular data. It helps you find columns that distinguish rows and suggests what to ask next using the expected gain from one question.
 
 ## 🎯 Key Features
 
@@ -115,7 +115,18 @@ suggestion = FeatureSuggestion(
 
 A key is a minimum-cost set of columns that separates every pair of candidate
 rows. Cost defaults to one per column, so with no costs supplied this
-minimizes column count; supply costs and it minimizes effort instead.
+minimizes column count. Supply costs to minimize effort instead.
+
+Rows are zero-based positions. Values retain their column types, so adding
+a floating-point column cannot round large integer IDs. Missing values in
+a column form one category. A missing value differs from an observed value,
+but two missing values never distinguish a pair.
+
+`epsilon_pairs` is the largest permitted fraction of unresolved pairs.
+For example, `1/3` allows one unresolved pair out of three. If all available
+columns together cannot meet the target, `find_key` raises `ValueError`.
+Use `plan_key_path` to inspect partial coverage. Exhaustive search raises
+`TimeoutError` if it cannot establish optimality within its time limit.
 
 ```python
 from rowvoi import KeyProblem, find_key, plan_key_path
@@ -489,8 +500,8 @@ Finding minimal distinguishing columns is NP-hard set cover:
 - **Goal**: Minimum cost column set covering all pairs
 
 RowVoi implements:
-- **Greedy**: Fast O(nm log m) approximation with ln(m) ratio guarantee
-- **Exact**: Branch-and-bound for optimal solutions (small problems)
+- **Greedy**: For a feasible full cover of m pairs, the cost is at most 1 + ln(m) times optimal
+- **Exact**: Exhaustive search with a cost bound for small problems
 - **Metaheuristics**: Simulated annealing and genetic algorithms for large problems
 
 ### Value of Information
@@ -503,7 +514,7 @@ I(RowID; Column | Observed) = H(RowID | Observed) - E[H(RowID | Observed, Column
 Where:
 - `H(RowID | Observed)`: Current uncertainty (entropy) over which row is correct
 - `E[H(RowID | Observed, Column)]`: Expected uncertainty after observing the column
-- Higher mutual information = more disambiguation value
+- Higher mutual information means a larger expected drop in entropy. The best single question need not minimize the total cost of identifying the row.
 
 ### Policy Strategies
 

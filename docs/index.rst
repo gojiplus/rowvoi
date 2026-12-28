@@ -92,7 +92,7 @@ two cheap columns beat it:
    ['name', 'city']
 
 Strategies are ``greedy`` (the default), ``exact``, ``ilp`` (needs the
-``optimization`` extra), ``sa``, ``ga``, ``lp`` and ``hybrid``.
+``optimization`` extra), ``sa``, ``ga``, ``lp`` (an alias for ``greedy``) and ``hybrid``.
 
 Asking the next best question
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

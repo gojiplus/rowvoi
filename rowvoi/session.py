@@ -11,8 +11,8 @@ from typing import Any
 
 import pandas as pd
 
-from .core import CandidateState, ColName, FeatureSuggestion, RowIndex
-from .keys import pairwise_coverage
+from .core import CandidateState, ColName, FeatureSuggestion, RowIndex, _cell
+from .keys import KeyProblem, pairwise_coverage
 from .policies import Policy
 
 
@@ -40,6 +40,7 @@ class StopRules:
         steps: int,
         total_cost: float,
         df: pd.DataFrame | None = None,
+        initial_rows: Sequence[RowIndex] | None = None,
     ) -> tuple[bool, str]:
         """Check if any stopping condition is met.
 
@@ -48,6 +49,7 @@ class StopRules:
             steps: Number of steps taken so far
             total_cost: Total cost incurred so far
             df: Data frame (needed for epsilon_pairs check)
+            initial_rows: Population for measuring pair coverage before filtering.
 
         Returns:
             (should_stop, reason) where reason explains why stopping
@@ -73,10 +75,10 @@ class StopRules:
 
         # Check pairwise coverage epsilon
         if self.epsilon_pairs is not None and df is not None:
-            coverage = pairwise_coverage(
-                df, state.candidate_rows, list(state.observed_cols)
-            )
-            if coverage >= 1.0 - self.epsilon_pairs:
+            observed = list(state.observed_cols)
+            rows = state.candidate_rows if initial_rows is None else initial_rows
+            problem = KeyProblem(df, rows, columns=observed)
+            if problem.is_key(observed, epsilon_pairs=self.epsilon_pairs):
                 return True, f"Pair coverage >= {1.0 - self.epsilon_pairs}"
 
         return False, ""
@@ -140,7 +142,9 @@ class DisambiguationSession:
         if prior:
             import numpy as np
 
-            posterior = np.array([prior.get(r, 0.0) for r in candidate_rows])
+            posterior = np.array(
+                [prior.get(r, 0.0) for r in candidate_rows], dtype=float
+            )
             posterior /= posterior.sum()
             self._state = CandidateState(
                 candidate_rows=list(candidate_rows),
@@ -150,6 +154,7 @@ class DisambiguationSession:
             )
         else:
             self._state = CandidateState.uniform(candidate_rows)
+        self._initial_state = self._state
 
     @property
     def state(self) -> CandidateState:
@@ -212,12 +217,11 @@ class DisambiguationSession:
         cost = self.feature_costs.get(col, 1.0)
         self._cumulative_cost += cost
 
-        # Compute pair coverage if we have candidates
-        pair_coverage = None
-        if len(new_state.candidate_rows) > 1:
-            pair_coverage = pairwise_coverage(
-                self.df, new_state.candidate_rows, list(new_state.observed_cols)
-            )
+        # The survivors agree on every observed column by construction.
+        # Measure progress on the original population at every step.
+        pair_coverage = pairwise_coverage(
+            self.df, self._initial_state.candidate_rows, list(new_state.observed_cols)
+        )
 
         # Create step record
         step = SessionStep(
@@ -266,19 +270,23 @@ class DisambiguationSession:
         while True:
             # Check stopping conditions
             should_stop, _reason = stop.should_stop(
-                self._state, self.steps_taken, self._cumulative_cost, self.df
+                self._state,
+                self.steps_taken,
+                self._cumulative_cost,
+                self.df,
+                self._initial_state.candidate_rows,
             )
             if should_stop:
                 break
 
             # Get next suggestion
             suggestion = self.next_question(candidate_cols)
-            if suggestion.col is None:
+            if suggestion.col is None or suggestion.col in self._state.observed_cols:
                 # No more columns to query
                 break
 
             # Look up true value
-            true_value = self.df.loc[true_row, suggestion.col]
+            true_value = _cell(self.df, true_row, suggestion.col)
 
             # Observe and update
             self.observe(suggestion.col, true_value)
@@ -291,9 +299,8 @@ class DisambiguationSession:
         Args:
             candidate_rows: New candidate rows. If None, reset to original candidates.
         """
-        if candidate_rows is None:
-            candidate_rows = self._state.candidate_rows
-
-        self._state = CandidateState.uniform(candidate_rows)
+        if candidate_rows is not None:
+            self._initial_state = CandidateState.uniform(candidate_rows)
+        self._state = self._initial_state
         self._history = []
         self._cumulative_cost = 0.0

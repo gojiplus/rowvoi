@@ -14,8 +14,8 @@ from typing import Literal
 
 import pandas as pd
 
-from .core import ColName, RowIndex
-from .setcover import CoverPath, SetCoverProblem
+from .core import ColName, RowIndex, _cell
+from .setcover import CoverPath, SetCoverProblem, _required_count
 
 Pair = tuple[int, int]
 
@@ -58,9 +58,11 @@ class KeyPath:
 
     Attributes:
         steps: Ordered list of steps showing incremental progress
+        total_pairs: Target universe size even when no step is possible
     """
 
     steps: list[KeyPathStep]
+    total_pairs: int = 0
 
     def columns(self) -> list[ColName]:
         """Return the ordered list of columns in the path."""
@@ -91,12 +93,18 @@ class KeyPath:
 
         Returns:
             Minimum columns needed to achieve (1-epsilon) coverage
+
+        Raises:
+            ValueError: If no prefix attains the requested coverage.
         """
-        target_coverage = 1.0 - epsilon
+        total = self.steps[0].total_pairs if self.steps else self.total_pairs
+        target = _required_count(total, epsilon)
+        if target == 0:
+            return []
         for i, step in enumerate(self.steps):
-            if step.coverage >= target_coverage:
+            if step.cumulative_covered_pairs >= target:
                 return self.columns()[: i + 1]
-        return self.columns()
+        raise ValueError("Path cannot cover the requested number of pairs")
 
     def coverage_curve(self) -> list[tuple[float, float]]:
         """Return the coverage curve as (cumulative_cost, coverage_fraction) points."""
@@ -106,6 +114,7 @@ class KeyPath:
 def _to_key_path(path: CoverPath) -> KeyPath:
     """Reframe a generic CoverPath in the vocabulary of row pairs."""
     return KeyPath(
+        total_pairs=path.total_elements,
         steps=[
             KeyPathStep(
                 col=step.name,
@@ -118,7 +127,7 @@ def _to_key_path(path: CoverPath) -> KeyPath:
                 cumulative_covered_weight=step.cumulative_covered_weight,
             )
             for step in path.steps
-        ]
+        ],
     )
 
 
@@ -142,22 +151,15 @@ def pairwise_coverage(
     if n <= 1:
         return 1.0
 
-    total_pairs = n * (n - 1) // 2
-    if total_pairs == 0:
-        return 1.0
-
-    covered_pairs = 0
-    for i in range(n):
-        for j in range(i + 1, n):
-            row_i = rows[i]
-            row_j = rows[j]
-            # Check if any column distinguishes this pair
-            for col in cols:
-                if df.iloc[row_i][col] != df.iloc[row_j][col]:
-                    covered_pairs += 1
-                    break
-
-    return covered_pairs / total_pairs
+    # Compare the selected columns only. Constructing a mixed pandas row
+    # first can silently merge adjacent integer IDs above 2**53.
+    values = [[_cell(df, row, col) for row in rows] for col in cols]
+    covered = sum(
+        any(column[i] != column[j] for column in values)
+        for i in range(n)
+        for j in range(i + 1, n)
+    )
+    return covered / (n * (n - 1) // 2)
 
 
 class KeyProblem:
@@ -202,11 +204,8 @@ class KeyProblem:
 
         separates: dict[ColName, set[Pair]] = {}
         for col in self.columns:
-            separates[col] = {
-                (i, j)
-                for i, j in pairs
-                if self.df.iloc[self.rows[i]][col] != self.df.iloc[self.rows[j]][col]
-            }
+            values = [_cell(self.df, row, col) for row in self.rows]
+            separates[col] = {(i, j) for i, j in pairs if values[i] != values[j]}
 
         return universe, separates
 
@@ -249,7 +248,7 @@ class KeyProblem:
                 - "ilp": Integer Linear Programming (requires pulp)
                 - "sa": Simulated Annealing metaheuristic
                 - "ga": Genetic Algorithm metaheuristic
-                - "lp": Linear Programming relaxation with rounding
+                - "lp": Alias for greedy coverage
                 - "hybrid": Combined SA+GA approach
             epsilon_pairs: Allow some unresolved pairs to remain
             time_limit: Maximum time in seconds
@@ -271,7 +270,7 @@ class KeyProblem:
 
         Args:
             objective: - "pair_coverage": gain = newly covered pairs
-                - "entropy": gain = reduction in log cluster size
+                - "entropy": gain = reduction in log2(1 + uncovered count)
             weighting: - "uniform": all pairs weighted equally
                 - "pair_idf": weight hard-to-separate pairs more
 

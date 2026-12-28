@@ -184,6 +184,11 @@ def select_context(
         200.0
     """
     problem = _build_problem(chunks, claims, support, costs)
+    # Unlike a key, context selection explicitly reports unsupported
+    # claims. Cover as many as possible and keep all claims in the denominator.
+    if not problem.is_cover(problem.names, epsilon=epsilon_claims):
+        unsupported = problem.universe - problem.covered(problem.names)
+        epsilon_claims = len(unsupported) / len(problem.universe)
     selection = problem.solve(strategy, epsilon=epsilon_claims, time_limit=time_limit)
     return _describe(problem, selection)
 

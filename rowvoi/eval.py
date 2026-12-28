@@ -102,6 +102,7 @@ def compute_gold_key(
         is set and no exact strategy succeeded.
 
     Raises:
+        ValueError: If no columns can meet the requested coverage.
         SolverUnavailableError: If no exact strategy could produce a key and
             `allow_approximate` is False.
     """
@@ -119,6 +120,9 @@ def compute_gold_key(
                 epsilon_pairs=epsilon_pairs,
                 time_limit=time_limit,
             )
+        except ValueError:
+            # An impossible target is independent of solver availability.
+            raise
         except Exception:
             # ILP needs a solver, exhaustive search can time out. Trying the
             # next exact strategy is the point, but stay diagnosable.
@@ -211,10 +215,7 @@ def evaluate_keys(
     ],
     *,
     costs: Mapping[ColName, float] | None = None,
-    # Part of the documented API. Results report the exact pair coverage each
-    # method achieved; the tolerance is for the methods under evaluation (and
-    # any gold solver) to apply, not for the scoring here to absorb.
-    epsilon_pairs: float = 0.0,  # noqa: ARG001
+    epsilon_pairs: float = 0.0,
     gold_solver: Callable[..., Sequence[ColName]] | None = None,
 ) -> list[KeyEvalResult]:
     """Evaluate multiple key-finding methods on candidate sets.
@@ -235,14 +236,22 @@ def evaluate_keys(
 
     for candidate_rows in candidate_sets:
         rows_tuple = tuple(candidate_rows)
+        problem = KeyProblem(df, candidate_rows, costs=costs)
 
         # Compute gold standard if solver provided
         gold_key = None
         gold_cost = None
         if gold_solver:
             try:
-                gold_key = list(gold_solver(df, candidate_rows))
-                gold_cost = sum(costs.get(c, 1.0) for c in gold_key)
+                if gold_solver is compute_gold_key:
+                    candidate = compute_gold_key(
+                        df, candidate_rows, costs=costs, epsilon_pairs=epsilon_pairs
+                    )
+                else:
+                    candidate = list(gold_solver(df, candidate_rows))
+                if problem.is_key(candidate, epsilon_pairs=epsilon_pairs):
+                    gold_key = candidate
+                    gold_cost = sum(costs.get(c, 1.0) for c in gold_key)
             except Exception:
                 # A failed gold solve leaves gold_key None and the row is
                 # scored without a baseline, rather than aborting the sweep.
@@ -257,12 +266,13 @@ def evaluate_keys(
 
                 # Compute metrics
                 key_cost = sum(costs.get(c, 1.0) for c in key)
-                problem = KeyProblem(df, candidate_rows, costs=costs)
                 coverage = problem.pairwise_coverage(key)
 
                 # Compute optimality gap if gold available
                 gap = None
-                if gold_cost is not None:
+                if gold_cost is not None and problem.is_key(
+                    key, epsilon_pairs=epsilon_pairs
+                ):
                     gap = key_cost - gold_cost
 
                 result = KeyEvalResult(

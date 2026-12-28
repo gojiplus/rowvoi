@@ -17,6 +17,20 @@ RowIndex = Hashable
 ColName = Hashable
 
 
+def _category(value: Any) -> Any:
+    """Treat all scalar missing markers as one indistinguishable category."""
+    if pd.api.types.is_scalar(value) and pd.isna(value):
+        return None
+    if isinstance(value, (np.integer, np.floating)):
+        return value.item()
+    return value
+
+
+def _cell(df: pd.DataFrame, row: RowIndex, col: ColName) -> Any:
+    """Read the original scalar before a mixed row can coerce IDs to floats."""
+    return _category(df[col].iat[row])
+
+
 @dataclass
 class CandidateState:
     """Represents the current uncertainty over which row is "the one".
@@ -123,7 +137,7 @@ class CandidateState:
         new_posterior_values = []
 
         for i, row_idx in enumerate(self.candidate_rows):
-            if df.iloc[row_idx][col] == value:
+            if _cell(df, row_idx, col) == _category(value):
                 matching_mask.append(True)
                 new_candidates.append(row_idx)
                 new_posterior_values.append(self.posterior[i])
@@ -228,6 +242,7 @@ class FeatureSuggestion:
         expected_voi: Expected value of information in bits
         marginal_cost: Cost of querying this column
         debug: Additional debugging information
+        score_is_per_cost: Whether the policy already divided the score by cost
     """
 
     col: ColName | None
@@ -235,10 +250,15 @@ class FeatureSuggestion:
     expected_voi: float | None = None
     marginal_cost: float | None = None
     debug: dict[str, Any] | None = None
+    score_is_per_cost: bool = False
 
     @property
     def cost_adjusted_score(self) -> float:
         """Score divided by cost (if cost is available)."""
-        if self.marginal_cost is not None and self.marginal_cost > 0:
+        if self.score_is_per_cost or self.marginal_cost is None:
+            return self.score
+        if self.marginal_cost == 0:
+            return float("inf") if self.score > 0 else 0.0
+        if self.marginal_cost > 0:
             return self.score / self.marginal_cost
         return self.score

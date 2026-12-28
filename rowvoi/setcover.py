@@ -12,6 +12,7 @@ import os
 import random
 import shutil
 import time
+from bisect import bisect_right
 from collections.abc import Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from types import ModuleType
@@ -26,11 +27,23 @@ Strategy = Literal["greedy", "exact", "ilp", "sa", "ga", "lp", "hybrid"]
 logger = logging.getLogger(__name__)
 
 
+def _required_count(total: int, epsilon: float) -> int:
+    """Find the smallest acceptable covered count at the given tolerance."""
+    if not 0 <= epsilon <= 1:
+        raise ValueError("epsilon must be between 0 and 1")
+    if not total or epsilon == 0:
+        return total
+    # Compare the unresolved fraction directly. With one unresolved out
+    # of three, 2/3 < 1 - 1/3 in floating point, yet the tolerance is met.
+    first_too_many = bisect_right(range(total + 1), epsilon, key=lambda n: n / total)
+    return total - (first_too_many - 1)
+
+
 class SolverUnavailableError(RuntimeError):
     """No linear programming solver is usable.
 
     Raised rather than quietly substituting an approximate strategy: greedy is
-    an ln(m) approximation and ILP is exact, so returning one where the caller
+    an approximation and ILP is exact, so returning one where the caller
     asked for the other is a silent correctness change.
     """
 
@@ -127,9 +140,11 @@ class CoverPath:
 
     Attributes:
         steps: Ordered list of steps showing incremental progress
+        total_elements: Target universe size even when no step is possible
     """
 
     steps: list[CoverStep]
+    total_elements: int = 0
 
     def names(self) -> list[SetName]:
         """Return the ordered list of set names in the path."""
@@ -160,12 +175,18 @@ class CoverPath:
 
         Returns:
             Minimum sets needed to achieve (1-epsilon) coverage
+
+        Raises:
+            ValueError: If no prefix attains the requested coverage.
         """
-        target_coverage = 1.0 - epsilon
+        total = self.steps[0].total_elements if self.steps else self.total_elements
+        target = _required_count(total, epsilon)
+        if target == 0:
+            return []
         for i, step in enumerate(self.steps):
-            if step.coverage >= target_coverage:
+            if step.cumulative_covered >= target:
                 return self.names()[: i + 1]
-        return self.names()
+        raise ValueError("Path cannot cover the requested number of elements")
 
     def coverage_curve(self) -> list[tuple[float, float]]:
         """Return the coverage curve as (cumulative_cost, coverage_fraction) points."""
@@ -181,6 +202,9 @@ class SetCoverProblem:
             Pass it explicitly when some elements are covered by no set (they then
             count against coverage rather than being silently ignored).
         costs: Cost of selecting each set. Missing entries default to 1.0
+
+    Raises:
+        ValueError: If any cost is negative or nonfinite.
     """
 
     def __init__(
@@ -201,6 +225,8 @@ class SetCoverProblem:
         else:
             self.universe = set(universe)
         self.costs = dict(costs or {})
+        if any(not math.isfinite(c) or c < 0 for c in self.costs.values()):
+            raise ValueError("Costs must be finite and nonnegative")
 
     def cost(self, name: SetName) -> float:
         """Cost of selecting one set (1.0 when unspecified)."""
@@ -226,7 +252,7 @@ class SetCoverProblem:
 
     def is_cover(self, names: Iterable[SetName], *, epsilon: float = 0.0) -> bool:
         """Whether a selection covers all but at most `epsilon` of the universe."""
-        return self.coverage(names) >= 1.0 - epsilon
+        return len(self.covered(names)) >= _required_count(len(self.universe), epsilon)
 
     def solve(
         self,
@@ -237,14 +263,17 @@ class SetCoverProblem:
     ) -> list[SetName]:
         """Find a minimum-cost selection covering (1-epsilon) of the universe.
 
+        An unproven optimum raises ``TimeoutError`` for exhaustive search or
+        ``SolverUnavailableError`` for ILP.
+
         Args:
             strategy: Algorithm to use:
-                - "greedy": greedy cost/gain ratio (ln m approximation)
+                - "greedy": greedy cost/gain ratio
                 - "exact": brute force enumeration (only for small problems)
                 - "ilp": Integer Linear Programming (requires pulp)
                 - "sa": Simulated Annealing metaheuristic
                 - "ga": Genetic Algorithm metaheuristic
-                - "lp": Linear Programming relaxation with rounding
+                - "lp": Alias for greedy coverage
                 - "hybrid": Combined SA+GA approach
             epsilon: Allow this fraction of the universe to remain uncovered
             time_limit: Maximum time in seconds
@@ -253,8 +282,13 @@ class SetCoverProblem:
             Minimal (or near-minimal) selection
 
         Raises:
-            ValueError: If `strategy` is not one of the supported names.
+            ValueError: If the strategy, tolerance or coverage target is invalid.
         """
+        target = _required_count(len(self.universe), epsilon)
+        if target == 0:
+            return []
+        if len(self.covered(self.names)) < target:
+            raise ValueError("No selection can meet the requested coverage")
         if strategy == "greedy":
             return self._greedy(epsilon)
         if strategy == "exact":
@@ -278,7 +312,7 @@ class SetCoverProblem:
 
         selected: list[SetName] = []
         uncovered = self.universe.copy()
-        target_covered = len(self.universe) * (1 - epsilon)
+        target_covered = _required_count(len(self.universe), epsilon)
 
         while len(self.universe) - len(uncovered) < target_covered:
             best_name = None
@@ -317,22 +351,24 @@ class SetCoverProblem:
         if not self.universe:
             return []
 
-        target_covered = len(self.universe) * (1 - epsilon)
+        target_covered = _required_count(len(self.universe), epsilon)
         best = None
         best_cost = float("inf")
-        start_time = time.time()
+        start_time = time.monotonic()
 
         min_cost = min((self.cost(name) for name in self.names), default=0.0)
 
         for size in range(1, len(self.names) + 1):
-            if time_limit and time.time() - start_time > time_limit:
-                break
-
             # No subset this large or larger can beat the incumbent
             if best is not None and min_cost > 0 and size * min_cost >= best_cost:
                 break
 
             for subset in itertools.combinations(self.names, size):
+                if (
+                    time_limit is not None
+                    and time.monotonic() - start_time >= time_limit
+                ):
+                    raise TimeoutError("Exact cover search did not prove optimality")
                 covered: set[Element] = set()
                 cost = 0.0
                 for name in subset:
@@ -343,7 +379,9 @@ class SetCoverProblem:
                     best = list(subset)
                     best_cost = cost
 
-        return best if best is not None else self._greedy(epsilon)
+        if best is None:
+            raise ValueError("No selection can meet the requested coverage")
+        return best
 
     def _ilp(self, epsilon: float, time_limit: float | None) -> list[SetName]:
         """Integer Linear Programming solution.
@@ -404,7 +442,7 @@ class SetCoverProblem:
                     prob += pulp.lpSum(x[name] for name in covering[element]) >= 1
         else:
             # Relaxed: count covered elements
-            target = len(self.universe) * (1 - epsilon)
+            target = _required_count(len(self.universe), epsilon)
             y = {
                 element: prob.add_variable(f"y_{i}", cat="Binary")
                 for i, element in enumerate(elements)
@@ -422,8 +460,10 @@ class SetCoverProblem:
 
         if stats.status == pulp.LpSolveStatus.Optimal:
             # An unset variable reads back as None rather than 0.0.
-            return [name for name in self.names if (x[name].value() or 0.0) > 0.5]
-        return self._greedy(epsilon)
+            chosen = [name for name in self.names if (x[name].value() or 0.0) > 0.5]
+            if self.is_cover(chosen, epsilon=epsilon):
+                return chosen
+        raise SolverUnavailableError("ILP did not certify a feasible optimum")
 
     def _simulated_annealing(
         self, epsilon: float, time_limit: float | None
@@ -438,7 +478,7 @@ class SetCoverProblem:
         best = current.copy()
         best_cost = current_cost
 
-        target_covered = len(self.universe) * (1 - epsilon)
+        target_covered = _required_count(len(self.universe), epsilon)
         temperature = 10.0
         cooling_rate = 0.95
         start_time = time.time()
@@ -480,7 +520,7 @@ class SetCoverProblem:
         if not self.universe:
             return []
 
-        target_covered = len(self.universe) * (1 - epsilon)
+        target_covered = _required_count(len(self.universe), epsilon)
         population_size = 50
         generations = 100
         mutation_rate = 0.1
@@ -510,7 +550,9 @@ class SetCoverProblem:
         best = min(population, key=self.total_cost)
 
         for _ in range(generations):
-            if time_limit and time.time() - start_time > time_limit:
+            if len(population) < 3 or (
+                time_limit and time.time() - start_time > time_limit
+            ):
                 break
 
             # Selection and crossover
@@ -533,8 +575,11 @@ class SetCoverProblem:
                         if candidates:
                             child.add(random.choice(candidates))
 
-                if len(self.covered(child)) >= target_covered:
-                    new_population.append(child)
+                # If every set is required, random crossover can take
+                # exponentially many attempts to produce a feasible child.
+                if len(self.covered(child)) < target_covered:
+                    child = parent1
+                new_population.append(child)
 
             population = new_population
             current_best = min(population, key=self.total_cost)
@@ -550,7 +595,7 @@ class SetCoverProblem:
         # solve() can dispatch uniformly; greedy has no time budget to spend.
         time_limit: float | None,  # noqa: ARG002
     ) -> list[SetName]:
-        """Linear Programming relaxation with rounding."""
+        """Alias for greedy coverage."""
         # For simplicity, fall back to greedy
         # A full implementation would use scipy.optimize.linprog or similar
         return self._greedy(epsilon)
@@ -596,7 +641,7 @@ class SetCoverProblem:
 
         Args:
             objective: - "coverage": gain = weighted newly covered elements
-                - "entropy": gain = reduction in log cluster size
+                - "entropy": gain = reduction in log2(1 + uncovered count)
             weighting: - "uniform": all elements weighted equally
                 - "idf": elements covered by fewer sets weighted higher
 
@@ -630,17 +675,13 @@ class SetCoverProblem:
 
                 if objective == "coverage":
                     weighted_gain = sum(weights[e] for e in newly_covered)
-                    score = weighted_gain / cost
+                    score = weighted_gain / cost if cost else math.inf
                 else:  # entropy
-                    n_clusters_before = len(uncovered) + len(selected) + 1
-                    h_before = (
-                        math.log2(n_clusters_before) if n_clusters_before > 1 else 0
+                    # A count-based proxy, independent of any posterior on rows.
+                    gain = math.log2(1 + len(uncovered)) - math.log2(
+                        1 + len(uncovered) - len(newly_covered)
                     )
-                    n_clusters_after = (
-                        len(uncovered - newly_covered) + len(selected) + 2
-                    )
-                    h_after = math.log2(n_clusters_after) if n_clusters_after > 1 else 0
-                    score = (h_before - h_after) / cost
+                    score = gain / cost if cost else math.inf
 
                 if score > best_score:
                     best_name = name
@@ -677,7 +718,7 @@ class SetCoverProblem:
                 )
             )
 
-        return CoverPath(steps=steps)
+        return CoverPath(steps=steps, total_elements=len(self.universe))
 
 
 def solve_set_cover(
