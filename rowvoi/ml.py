@@ -31,7 +31,7 @@ from typing import Self
 import numpy as np
 import pandas as pd
 
-from .core import CandidateState, ColName, FeatureSuggestion, RowIndex
+from .core import CandidateState, ColName, FeatureSuggestion, RowIndex, _category, _cell
 
 # FeatureSuggestion is now imported from core.py
 
@@ -128,7 +128,7 @@ class RowVoiModel:
         # Compute frequencies and entropies for each discrete column.
         self._df = df_proc
         for col in df_proc.columns:
-            values = df_proc[col].tolist()
+            values = [_category(value) for value in df_proc[col]]
             self._col_values[col] = values
             # frequency with smoothing
             len(values)
@@ -258,7 +258,7 @@ class RowVoiModel:
             )
         rows = state.candidate_rows
         # Determine candidate values for this column among current candidates.
-        values = [self._df.iloc[r][col] for r in rows]
+        values = [_cell(self._df, r, col) for r in rows]
         unique_values = set(values)
         # Precompute p(X=v | R=r) for each r and v under noise model
         p_x_given_r: dict[RowIndex, dict[object, float]] = {}
@@ -368,7 +368,7 @@ class RowVoiModel:
             if self.normalize_cols:
                 # compute entropy of the candidate-set distribution of this column
                 # compute candidate-set distribution (p_x); recompute quickly.
-                values = [self._df.iloc[r][col] for r in state.candidate_rows]
+                values = [_cell(self._df, r, col) for r in state.candidate_rows]
                 # compute weighted histogram p_x
                 p_x: dict[object, float] = {}
                 for i, (_r, v) in enumerate(
@@ -407,6 +407,7 @@ class RowVoiModel:
                     col=col,
                     score=score,
                     expected_voi=voi,
+                    score_is_per_cost=objective == "mi_over_cost",
                     marginal_cost=(
                         feature_costs.get(col, 1.0) if feature_costs else 1.0
                     ),
@@ -493,7 +494,7 @@ class RowVoiModel:
             if col is None:
                 break
             # Simulate acquiring the value from the true row
-            true_value = df.iloc[true_row][col]
+            true_value = _cell(df, true_row, col)
             # Record observation. observed_values is typed as a read-only
             # Mapping, so replace it rather than mutating in place.
             state.observed_cols.add(col)
@@ -503,7 +504,7 @@ class RowVoiModel:
             total_mass = 0.0
             for i, r in enumerate(state.candidate_rows):
                 p_r = state.posterior[i]
-                if df.iloc[r][col] == true_value:
+                if _cell(df, r, col) == true_value:
                     new_posterior[i] = p_r
                     total_mass += p_r
                 else:

@@ -36,9 +36,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Preserve integer IDs in mixed tables and treat missing values as one
+  category for row comparisons, candidate filtering and acquisition.
+- Check the permitted number of unresolved pairs consistently. Impossible
+  cover targets now raise `ValueError`, and exact solvers no longer return
+  an uncertified greedy solution. Context selection still reports
+  unsupported claims. Evaluation omits cost gaps for infeasible selections.
+- Measure session progress against the original candidates. Weight potential
+  answers by the supplied probabilities and apply a question's cost once.
+
 - **The `ilp` strategy no longer silently returns a greedy result.** It caught
   `ImportError` and fell back to greedy when pulp was missing. Greedy is an
-  ln(m) approximation and ILP is exact, so this substituted one algorithm for
+  approximation and ILP is exact, so this substituted one algorithm for
   the other under the name the caller asked for. Two concrete consequences:
   `test_ilp_algorithm` had a `pytest.skip` that could never fire, so it passed
   while asserting greedy behavior and the ILP code was never executed; and

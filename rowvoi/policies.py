@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Literal, Protocol
 import numpy as np
 import pandas as pd
 
-from .core import CandidateState, ColName, FeatureSuggestion
+from .core import CandidateState, ColName, FeatureSuggestion, _cell
 
 if TYPE_CHECKING:
     from .ml import RowVoiModel
@@ -112,7 +112,7 @@ class GreedyCoveragePolicy:
                 row_i, row_j = pair
                 covering_cols = 0
                 for col in candidate_cols:
-                    if df.iloc[row_i][col] != df.iloc[row_j][col]:
+                    if _cell(df, row_i, col) != _cell(df, row_j, col):
                         covering_cols += 1
                 if covering_cols > 0:
                     pair_weights[pair] = 1.0 / covering_cols
@@ -129,7 +129,7 @@ class GreedyCoveragePolicy:
             # Count newly covered pairs
             newly_covered = []
             for row_i, row_j in pairs:
-                if df.iloc[row_i][col] != df.iloc[row_j][col]:
+                if _cell(df, row_i, col) != _cell(df, row_j, col):
                     newly_covered.append((row_i, row_j))
 
             if not newly_covered and self.objective == "pairs":
@@ -141,35 +141,8 @@ class GreedyCoveragePolicy:
                 weighted_gain = sum(pair_weights.get(p, 1.0) for p in newly_covered)
                 score = _per_cost(weighted_gain, cost)
             else:  # entropy
-                # Compute entropy reduction
-                # Group candidates by their value in this column
-                value_groups = {}
-                for row in rows:
-                    val = df.iloc[row][col]
-                    if val not in value_groups:
-                        value_groups[val] = []
-                    value_groups[val].append(row)
-
-                # Current entropy
-                h_before = state.entropy
-
-                # Expected entropy after observing this column
-                h_after = 0.0
-                for group_rows in value_groups.values():
-                    # Probability of observing this value
-                    p_val = sum(
-                        state.posterior[state.candidate_rows.index(r)]
-                        for r in group_rows
-                        if r in state.candidate_rows
-                    )
-                    if p_val > 0:
-                        # Entropy within this group
-                        group_size = len(group_rows)
-                        h_group = math.log2(group_size) if group_size > 1 else 0.0
-                        h_after += p_val * h_group
-
-                entropy_reduction = h_before - h_after
-                score = _per_cost(entropy_reduction, cost)
+                gain = CandidateMIPolicy().compute_mi(df, state, col)
+                score = _per_cost(gain, cost)
 
             if score > best_score:
                 best_col = col
@@ -182,9 +155,12 @@ class GreedyCoveragePolicy:
 
         return FeatureSuggestion(
             col=best_col,
-            score=best_score,
+            score=best_score if best_col is not None else 0.0,
+            score_is_per_cost=True,
             marginal_cost=(
-                self.costs.get(best_col, 1.0) if self.costs and best_col else 1.0
+                self.costs.get(best_col, 1.0)
+                if self.costs and best_col is not None
+                else 1.0
             ),
             debug=best_debug,
         )
@@ -305,10 +281,13 @@ class CandidateMIPolicy:
 
         return FeatureSuggestion(
             col=best_col,
-            score=best_score,
+            score=best_score if best_col is not None else 0.0,
+            score_is_per_cost=True,
             expected_voi=best_mi,
             marginal_cost=(
-                self.costs.get(best_col, 1.0) if self.costs and best_col else 1.0
+                self.costs.get(best_col, 1.0)
+                if self.costs and best_col is not None
+                else 1.0
             ),
         )
 
@@ -325,42 +304,17 @@ class CandidateMIPolicy:
         if len(rows) <= 1:
             return 0.0
 
-        # Compute prior entropy H(R | E)
-        h_prior = state.entropy
-
-        # Group candidate rows by their value in the selected column
-        value_groups = {}
-        for i, r in enumerate(rows):
-            val = df.iloc[r][col]
-            if val not in value_groups:
-                value_groups[val] = []
-            value_groups[val].append(i)
-
-        if len(value_groups) <= 1:
-            # All rows have the same value - no information
+        # Once the row is known the answer is deterministic, so the
+        # information gain is exactly the entropy of the answer distribution.
+        probabilities: dict[object, float] = {}
+        for row, mass in zip(rows, state.posterior, strict=True):
+            val = _cell(df, row, col)
+            probabilities[val] = probabilities.get(val, 0.0) + mass
+        if len(probabilities) <= 1:
             return 0.0
-
-        # Compute expected conditional entropy H(R | E, X_col)
-        h_conditional = 0.0
-        for group_indices in value_groups.values():
-            # Probability that X_col takes this value
-            p_x = sum(state.posterior[i] for i in group_indices)
-            if p_x <= 0:
-                continue
-
-            # Posterior over R given X_col = val
-            group_posterior = np.array([state.posterior[i] for i in group_indices])
-            group_posterior /= group_posterior.sum()
-
-            # Entropy of this group
-            h_group = -np.sum(group_posterior * np.log2(group_posterior + 1e-10))
-            h_conditional += p_x * h_group
-
-        mi = h_prior - h_conditional
-
-        if self.normalize and h_prior > 0:
-            mi /= h_prior
-
+        mi = -sum(p * math.log2(p) for p in probabilities.values() if p > 0)
+        if self.normalize and state.entropy > 0:
+            mi /= state.entropy
         return mi
 
 
