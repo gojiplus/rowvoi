@@ -33,7 +33,7 @@ typecheck: ## Run pyright
 	uv run pyright
 
 docstrings: ## Check docstring/signature agreement
-	uv run pydoclint --config pyproject.toml rowvoi/
+	uvx pydoclint --config pyproject.toml rowvoi/
 
 docs: ## Build documentation (warnings are errors, as in CI)
 	uv run --group docs sphinx-build -W -b html docs docs/_build/html
@@ -61,13 +61,13 @@ ci: ## Run all CI checks locally
 	$(MAKE) test
 
 ci-docker: ## Run CI in Docker (standard Python image)
-	docker run --rm -v $(PWD):/app -w /app python:3.11 sh -c \
+	docker run --rm -v $(PWD):/app -w /app -e PYTHONDONTWRITEBYTECODE=1 -e UV_PROJECT_ENVIRONMENT=/tmp/venv python:3.14 sh -c \
 		"pip install uv && \
 		uv sync --all-groups --all-extras && \
 		uv run ruff check . && \
 		uv run ruff format --check . && \
 		uv run deptry . && \
-		uv run pytest tests/ -v"
+		uv run --all-groups --all-extras pytest tests/ -v"
 
 install-pre-commit: ## Install pre-commit hooks
 	uv tool install pre-commit
