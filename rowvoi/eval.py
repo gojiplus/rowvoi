@@ -8,21 +8,23 @@ and systematic benchmarking.
 import logging
 import random
 import time
-from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 import numpy as np
-import pandas as pd
 
-from .core import CandidateState, ColName, RowIndex
 from .keys import KeyProblem, find_key
-from .policies import Policy
 from .session import DisambiguationSession, StopRules
 from .setcover import SolverUnavailableError, Strategy
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping, Sequence
+
+    import pandas as pd
+
+    from .core import CandidateState, ColName, RowIndex
     from .ml import RowVoiModel
+    from .policies import Policy
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +153,7 @@ def compute_gold_key(
 def compute_gold_next_column_probabilistic(
     df: pd.DataFrame,
     state: CandidateState,
-    model: "RowVoiModel",
+    model: RowVoiModel,
     *,
     candidate_cols: Sequence[ColName] | None = None,
     # Part of the documented API; the current implementation delegates to the

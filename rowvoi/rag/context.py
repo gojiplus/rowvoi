@@ -9,14 +9,17 @@ spends the budget on five chunks that all support the same claim while a sixth
 claim goes unsupported. Set cover optimizes the selection jointly.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 
 from ..setcover import CoverPath, SetCoverProblem, Strategy
-from .protocols import ChunkId, Claim
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping, Sequence
+
+    from .protocols import ChunkId, Claim
 
 
 @dataclass

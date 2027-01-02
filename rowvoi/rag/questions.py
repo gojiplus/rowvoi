@@ -11,14 +11,16 @@ matrix is structurally the same object as a table of candidate rows.
 """
 
 from collections.abc import Mapping, Sequence
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pandas as pd
 
 from ..core import CandidateState, FeatureSuggestion
 from ..policies import CandidateMIPolicy
-from .protocols import Question
+
+if TYPE_CHECKING:
+    from .protocols import Question
 
 
 def answer_frame(

@@ -25,11 +25,13 @@ the model echoing an id or a claim string back verbatim.
 """
 
 import json
-from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from .protocols import ChunkId, Claim
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from .protocols import ChunkId, Claim
 
 try:  # pragma: no cover - trivial import guard
     import anthropic

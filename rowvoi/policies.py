@@ -6,16 +6,18 @@ for deciding which column to query next during disambiguation.
 
 import itertools
 import math
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Protocol
 
 import numpy as np
-import pandas as pd
 
 from .core import CandidateState, ColName, FeatureSuggestion
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    import pandas as pd
+
     from .ml import RowVoiModel
 
 
@@ -201,7 +203,7 @@ class MIPolicy:
         feature_costs: Cost of querying each feature
     """
 
-    model: "RowVoiModel"
+    model: RowVoiModel
     objective: Literal["mi", "mi_over_cost"] = "mi_over_cost"
     feature_costs: Mapping[ColName, float] | None = None
 

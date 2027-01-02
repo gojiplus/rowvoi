@@ -8,14 +8,17 @@ The universe of row pairs is built here; the solvers themselves live in
 :mod:`rowvoi.setcover`, which knows nothing about rows.
 """
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-import pandas as pd
-
-from .core import ColName, RowIndex
 from .setcover import CoverPath, SetCoverProblem
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    import pandas as pd
+
+    from .core import ColName, RowIndex
 
 Pair = tuple[int, int]
 

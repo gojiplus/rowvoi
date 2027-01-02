@@ -5,15 +5,18 @@ where columns are queried sequentially based on a policy until stopping
 criteria are met.
 """
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
-
-import pandas as pd
+from typing import TYPE_CHECKING, Any
 
 from .core import CandidateState, ColName, FeatureSuggestion, RowIndex
 from .keys import pairwise_coverage
-from .policies import Policy
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    import pandas as pd
+
+    from .policies import Policy
 
 
 @dataclass

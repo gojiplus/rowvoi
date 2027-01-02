@@ -4,10 +4,7 @@ This module handles the probabilistic case where column values are unknown
 and we work with a model to predict expected information gain and coverage.
 """
 
-from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Literal
-
-import pandas as pd
 
 from .core import CandidateState, ColName, RowIndex
 from .keys import KeyPath, KeyPathStep
@@ -15,13 +12,17 @@ from .policies import MIPolicy
 from .session import DisambiguationSession, StopRules
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    import pandas as pd
+
     from .ml import RowVoiModel
 
 
 def find_key_probabilistic(
     df: pd.DataFrame,
     rows: Sequence[RowIndex],
-    model: "RowVoiModel",
+    model: RowVoiModel,
     *,
     epsilon_posterior: float = 0.05,
     columns: Sequence[ColName] | None = None,
@@ -78,7 +79,7 @@ def find_key_probabilistic(
 def plan_key_path_probabilistic(
     df: pd.DataFrame,
     rows: Sequence[RowIndex],
-    model: "RowVoiModel",
+    model: RowVoiModel,
     *,
     objective: Literal[
         "mi", "mi_over_cost", "expected_entropy_reduction"
@@ -204,7 +205,7 @@ def estimate_coverage_probability(
     df: pd.DataFrame,
     rows: Sequence[RowIndex],
     cols: Sequence[ColName],
-    model: "RowVoiModel | None" = None,
+    model: RowVoiModel | None = None,
 ) -> float:
     """Estimate the probability that cols will distinguish rows.
 

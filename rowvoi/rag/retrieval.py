@@ -12,17 +12,21 @@ The cost here is latency and tokens rather than user patience, which is why
 and an expensive cross-encoder rerank should not be ranked on raw bits.
 """
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-import pandas as pd
 
 from ..core import CandidateState, FeatureSuggestion
-from ..session import StopRules
-from .protocols import Probe, ProbeRunner
 from .questions import answer_frame, answer_likelihoods, next_question
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    import pandas as pd
+
+    from ..session import StopRules
+    from .protocols import Probe, ProbeRunner
 
 
 @dataclass
