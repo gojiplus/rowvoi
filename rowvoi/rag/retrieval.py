@@ -26,7 +26,8 @@ if TYPE_CHECKING:
     import pandas as pd
 
     from ..session import StopRules
-    from .protocols import Probe, ProbeRunner
+    from . import protocols
+    from .protocols import Probe
 
 
 @dataclass
@@ -85,7 +86,7 @@ class RetrievalSession:
         | Mapping[Probe, Sequence[Any]]
         | Sequence[Sequence[Any]],
         *,
-        runner: ProbeRunner | None = None,
+        runner: protocols.ProbeRunner | None = None,
         probes: Sequence[Probe] | None = None,
         prior: Sequence[float] | None = None,
         costs: Mapping[Probe, float] | None = None,
@@ -208,7 +209,7 @@ class RetrievalSession:
         self,
         stop: StopRules,
         *,
-        runner: ProbeRunner | None = None,
+        runner: protocols.ProbeRunner | None = None,
     ) -> list[ProbeStep]:
         """Probe repeatedly until a stop rule fires or probes run out.
 
