@@ -61,7 +61,7 @@ class ContextSelection:
 
     @property
     def unsupportable_claims(self) -> set[Claim]:
-        """Alias for `missing_claims`, read as "no chunk could have helped"."""
+        """Claims left uncovered, including any allowed by the coverage tolerance."""
         return self.missing_claims
 
 

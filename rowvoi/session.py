@@ -5,6 +5,7 @@ where columns are queried sequentially based on a policy until stopping
 criteria are met.
 """
 
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -143,7 +144,9 @@ class DisambiguationSession:
         if prior:
             import numpy as np
 
-            posterior = np.array([prior.get(r, 0.0) for r in candidate_rows])
+            posterior = np.array(
+                [prior.get(r, 0.0) for r in candidate_rows], dtype=float
+            )
             posterior /= posterior.sum()
             self._state = CandidateState(
                 candidate_rows=list(candidate_rows),
@@ -153,6 +156,7 @@ class DisambiguationSession:
             )
         else:
             self._state = CandidateState.uniform(candidate_rows)
+        self._initial_state = deepcopy(self._state)
 
     @property
     def state(self) -> CandidateState:
@@ -281,7 +285,7 @@ class DisambiguationSession:
                 break
 
             # Look up true value
-            true_value = self.df.loc[true_row, suggestion.col]
+            true_value = self.df[suggestion.col].iloc[true_row]
 
             # Observe and update
             self.observe(suggestion.col, true_value)
@@ -295,8 +299,8 @@ class DisambiguationSession:
             candidate_rows: New candidate rows. If None, reset to original candidates.
         """
         if candidate_rows is None:
-            candidate_rows = self._state.candidate_rows
-
-        self._state = CandidateState.uniform(candidate_rows)
+            self._state = deepcopy(self._initial_state)
+        else:
+            self._state = CandidateState.uniform(candidate_rows)
         self._history = []
         self._cumulative_cost = 0.0

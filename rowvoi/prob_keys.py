@@ -140,18 +140,11 @@ def plan_key_path_probabilistic(
 
             voi = suggestion.expected_voi or suggestion.score
 
-            if objective == "mi":
-                score = voi
-            elif objective == "mi_over_cost":
+            # Mutual information is the expected reduction in entropy.
+            score = voi
+            if objective == "mi_over_cost":
                 cost = costs.get(col, 1.0) if costs else 1.0
                 score = voi / cost if cost > 0 else voi
-            else:  # expected_entropy_reduction
-                score = (
-                    state.entropy
-                    - suggestion.debug.get("expected_posterior_entropy", state.entropy)
-                    if suggestion.debug
-                    else suggestion.score
-                )
 
             if score > best_score:
                 best_col = col

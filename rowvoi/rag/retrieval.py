@@ -74,10 +74,6 @@ class RetrievalSession:
         noise: Probability a probe returns something other than predicted.
             Leave at 0 only if the outcome predictions are exact; retrieval
             rarely is
-
-    Raises:
-        ValueError: If `prior` has the wrong length, or is negative or
-            all-zero.
     """
 
     def __init__(
@@ -100,23 +96,8 @@ class RetrievalSession:
         self._history: list[ProbeStep] = []
         self._cumulative_cost = 0.0
 
-        n = len(self.outcomes)
-        if prior is not None:
-            weights = np.asarray(prior, dtype=float)
-            if weights.shape != (n,):
-                raise ValueError(
-                    f"Expected {n} prior weights, got shape {weights.shape}"
-                )
-            if np.any(weights < 0) or weights.sum() <= 0:
-                raise ValueError("Prior must be non-negative with positive total mass")
-            self._state = CandidateState(
-                candidate_rows=list(range(n)),
-                posterior=weights / weights.sum(),
-                observed_cols=set(),
-                observed_values={},
-            )
-        else:
-            self._state = CandidateState.uniform(list(range(n)))
+        self._initial_prior = tuple(prior) if prior is not None else None
+        self.reset()
 
     @property
     def state(self) -> CandidateState:
@@ -248,10 +229,29 @@ class RetrievalSession:
         return self._history
 
     def reset(self, *, prior: Sequence[float] | None = None) -> None:
-        """Clear history and return to the initial (or a new) prior."""
+        """Clear history and return to the initial (or a new) prior.
+
+        Args:
+            prior: Optional replacement weights for this reset.
+
+        Raises:
+            ValueError: If prior weights are invalid or do not match the candidates.
+        """
+        if prior is None:
+            prior = self._initial_prior
         n = len(self.outcomes)
         if prior is not None:
             weights = np.asarray(prior, dtype=float)
+            if weights.shape != (n,):
+                raise ValueError(
+                    f"Expected {n} prior weights, got shape {weights.shape}"
+                )
+            if (
+                not np.isfinite(weights).all()
+                or np.any(weights < 0)
+                or weights.sum() <= 0
+            ):
+                raise ValueError("Prior must be non-negative with positive total mass")
             self._state = CandidateState(
                 candidate_rows=list(range(n)),
                 posterior=weights / weights.sum(),
@@ -260,5 +260,6 @@ class RetrievalSession:
             )
         else:
             self._state = CandidateState.uniform(list(range(n)))
+
         self._history = []
         self._cumulative_cost = 0.0

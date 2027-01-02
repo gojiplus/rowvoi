@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-02
+
+- Stop repeated queries, preserve retrieval priors and use positional row indices.
+- Handle noisy constant columns and free sets, and rank by expected information gain.
+- Report infeasible or interrupted exact searches instead of returning an approximation.
+- Require Python 3.14 or later.
+
 ### Added
 
 - **`rowvoi.rag`** — the two existing engines applied to retrieval, as an
@@ -86,8 +93,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   CI/docs/release workflows with `run-preen` conformance in the gate, `pyright`
   and `pydoclint` in the gate, PEP 735 dependency groups in place of the `dev`
   and `docs` extras, and PEP 639 license metadata. The canon ruff rule set
-  widened (PTH, RET, PERF, ARG, SLF, and friends); the CI matrix now tests
-  Python 3.11 and 3.14.
+  widened (PTH, RET, PERF, ARG, SLF, and friends); CI tests Python 3.14 and 3.15.
 - Docstrings converted from numpy to Google style. This is what made
   `pydoclint` able to parse them at all; in google mode it could not read
   numpy sections and so reported zero problems on a codebase with 22 real
@@ -130,5 +136,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial release: deterministic minimal keys via set cover, mutual-information
   policies, and interactive disambiguation sessions.
 
-[Unreleased]: https://github.com/gojiplus/rowvoi/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/gojiplus/rowvoi/commits/main
+[0.3.0]: https://github.com/gojiplus/rowvoi/pull/63
 [0.2.0]: https://github.com/gojiplus/rowvoi/releases/tag/v0.2.0
