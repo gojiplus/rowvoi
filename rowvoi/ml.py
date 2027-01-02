@@ -25,13 +25,15 @@ See Also:
 """
 
 import math
-from collections.abc import Iterable, Sequence
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 import numpy as np
 import pandas as pd
 
 from .core import CandidateState, ColName, FeatureSuggestion, RowIndex
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Sequence
 
 # FeatureSuggestion is now imported from core.py
 
@@ -211,7 +213,7 @@ class RowVoiModel:
         try:
             idx = list(state.candidate_rows).index(row)
             return state.posterior[idx]
-        except (ValueError, IndexError):
+        except ValueError, IndexError:
             return 0.0
 
     def _expected_cond_entropy(

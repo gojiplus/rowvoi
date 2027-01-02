@@ -7,10 +7,12 @@ This module defines the fundamental building blocks used throughout the rowvoi p
 
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-import pandas as pd
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 # Type aliases
 RowIndex = Hashable
@@ -84,7 +86,7 @@ class CandidateState:
         candidate_rows: Sequence[RowIndex],
         observed_cols: set[ColName] | None = None,
         observed_values: Mapping[ColName, Any] | None = None,
-    ) -> "CandidateState":
+    ) -> CandidateState:
         """Create a state with uniform posterior over candidates.
 
         Args:
@@ -106,7 +108,7 @@ class CandidateState:
 
     def filter_candidates(
         self, df: pd.DataFrame, col: ColName, value: Any
-    ) -> "CandidateState":
+    ) -> CandidateState:
         """Filter candidates to those matching the observed value.
 
         Args:
@@ -155,7 +157,7 @@ class CandidateState:
         *,
         observed_col: ColName | None = None,
         observed_value: Any = None,
-    ) -> "CandidateState":
+    ) -> CandidateState:
         """Apply soft evidence: multiply the posterior by a likelihood vector.
 
         The soft counterpart to :meth:`filter_candidates`. Where that method

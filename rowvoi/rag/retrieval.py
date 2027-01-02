@@ -12,17 +12,22 @@ The cost here is latency and tokens rather than user patience, which is why
 and an expensive cross-encoder rerank should not be ranked on raw bits.
 """
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-import pandas as pd
 
 from ..core import CandidateState, FeatureSuggestion
-from ..session import StopRules
-from .protocols import Probe, ProbeRunner
 from .questions import answer_frame, answer_likelihoods, next_question
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    import pandas as pd
+
+    from ..session import StopRules
+    from . import protocols
+    from .protocols import Probe
 
 
 @dataclass
@@ -81,7 +86,7 @@ class RetrievalSession:
         | Mapping[Probe, Sequence[Any]]
         | Sequence[Sequence[Any]],
         *,
-        runner: ProbeRunner | None = None,
+        runner: protocols.ProbeRunner | None = None,
         probes: Sequence[Probe] | None = None,
         prior: Sequence[float] | None = None,
         costs: Mapping[Probe, float] | None = None,
@@ -204,7 +209,7 @@ class RetrievalSession:
         self,
         stop: StopRules,
         *,
-        runner: ProbeRunner | None = None,
+        runner: protocols.ProbeRunner | None = None,
     ) -> list[ProbeStep]:
         """Probe repeatedly until a stop rule fires or probes run out.
 

@@ -11,10 +11,10 @@ authors = [
 ]
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 dependencies = [
-    "pandas>=2.2.3",
-    "numpy>=2.1.0",
+    "pandas>=2.3.3",
+    "numpy>=2.3.2",
 ]
 keywords = [
     "data-disambiguation",
@@ -35,8 +35,8 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Information Analysis",
     "Topic :: Software Development :: Libraries :: Python Modules",
@@ -63,7 +63,7 @@ examples = [
 
 [tool.ruff]
 line-length = 88
-target-version = "py313"
+target-version = "py314"
 exclude = ["*.ipynb"]  # notebooks are demo output, not linted source
 
 [tool.ruff.lint]
