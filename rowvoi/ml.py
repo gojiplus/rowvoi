@@ -327,9 +327,7 @@ class RowVoiModel:
         ``objective`` is set accordingly.
 
         Args:
-            df: The data table.  If different from the DataFrame passed
-                to :meth:`fit`, it will be discretized using the same
-                rules.
+            df: The table used for fitting, with rows in the same order.
             state: The current candidate state.
             candidate_cols: A list of columns to consider.  If ``None``, all columns
                 not yet observed in ``state.observed_cols`` are considered.
@@ -445,9 +443,7 @@ class RowVoiModel:
         VOI metrics) is returned.
 
         Args:
-            df: The data table (same columns as used for fitting).  If
-                different from ``self._df``, it will be discretized
-                consistently.
+            df: The table used for fitting, with rows in the same order.
             true_row: The index of the actual row to identify.  Must be
                 contained in ``initial_state.candidate_rows``.
             initial_state: The starting candidate state.  This object is not

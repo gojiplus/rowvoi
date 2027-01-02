@@ -255,14 +255,18 @@ class SetCoverProblem:
             Minimal (or near-minimal) selection
 
         Raises:
-            ValueError: For an unknown strategy or infeasible exact cover.
+            ValueError: For an unknown strategy or infeasible coverage target.
             TimeoutError: If exhaustive search runs out of time.
             SolverUnavailableError: If the ILP solver cannot prove optimality.
         """
-        if strategy in {"exact", "ilp"}:
+        if strategy in {"exact", "ilp", "ga", "hybrid"}:
             if not self.universe or epsilon >= 1:
                 return []
-            if time_limit is not None and time_limit <= 0:
+            if (
+                strategy in {"exact", "ilp"}
+                and time_limit is not None
+                and time_limit <= 0
+            ):
                 raise TimeoutError("No time left to prove optimality")
             attainable = self.universe.intersection(set().union(*self.sets.values()))
             if len(attainable) < len(self.universe) * (1 - epsilon):

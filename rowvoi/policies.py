@@ -92,7 +92,8 @@ class GreedyCoveragePolicy:
         rows = state.candidate_rows
         if len(rows) <= 1:
             # No disambiguation needed
-            cols = candidate_cols or list(df.columns)
+            available = df.columns if candidate_cols is None else candidate_cols
+            cols = [c for c in available if c not in state.observed_cols]
             return FeatureSuggestion(col=cols[0] if len(cols) > 0 else None, score=0.0)
 
         # Get candidate columns (exclude already observed)
@@ -143,34 +144,7 @@ class GreedyCoveragePolicy:
                 weighted_gain = sum(pair_weights.get(p, 1.0) for p in newly_covered)
                 score = _per_cost(weighted_gain, cost)
             else:  # entropy
-                # Compute entropy reduction
-                # Group candidates by their value in this column
-                value_groups = {}
-                for row in rows:
-                    val = df.iloc[row][col]
-                    if val not in value_groups:
-                        value_groups[val] = []
-                    value_groups[val].append(row)
-
-                # Current entropy
-                h_before = state.entropy
-
-                # Expected entropy after observing this column
-                h_after = 0.0
-                for group_rows in value_groups.values():
-                    # Probability of observing this value
-                    p_val = sum(
-                        state.posterior[state.candidate_rows.index(r)]
-                        for r in group_rows
-                        if r in state.candidate_rows
-                    )
-                    if p_val > 0:
-                        # Entropy within this group
-                        group_size = len(group_rows)
-                        h_group = math.log2(group_size) if group_size > 1 else 0.0
-                        h_after += p_val * h_group
-
-                entropy_reduction = h_before - h_after
+                entropy_reduction = CandidateMIPolicy().compute_mi(df, state, col)
                 score = _per_cost(entropy_reduction, cost)
 
             if score > best_score:
@@ -277,7 +251,8 @@ class CandidateMIPolicy:
         """Compute MI for each column and suggest the best."""
         rows = state.candidate_rows
         if len(rows) <= 1:
-            cols = candidate_cols or list(df.columns)
+            available = df.columns if candidate_cols is None else candidate_cols
+            cols = [c for c in available if c not in state.observed_cols]
             return FeatureSuggestion(
                 col=cols[0] if len(cols) > 0 else None, score=0.0, expected_voi=0.0
             )

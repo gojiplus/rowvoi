@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 
 from rowvoi import (
+    CandidateMIPolicy,
     CandidateState,
     DisambiguationSession,
     GreedyCoveragePolicy,
@@ -70,3 +71,38 @@ def test_infeasible_exact_cover():
 def test_exact_timeout():
     with pytest.raises(TimeoutError):
         SetCoverProblem({"a": [1]}).solve("exact", time_limit=0)
+
+
+@pytest.mark.parametrize("policy", [CandidateMIPolicy(), GreedyCoveragePolicy()])
+def test_last_candidate_skips_observed(policy):
+    state = CandidateState.uniform([0])
+    state.observed_cols.add("a")
+    assert policy.suggest(pd.DataFrame({"a": [1], "b": [2]}), state).col == "b"
+
+
+def test_reset_restores_prior_and_rows():
+    session = DisambiguationSession(
+        pd.DataFrame({"a": [0, 1]}),
+        [0, 1],
+        prior={0: 0.25, 1: 0.75},
+        policy=GreedyCoveragePolicy(),
+    )
+    session.observe("a", 0)
+    session.reset()
+    assert session.state.candidate_rows == [0, 1]
+    np.testing.assert_allclose(session.state.posterior, [0.25, 0.75])
+
+
+def test_entropy_uses_posterior():
+    df = pd.DataFrame({"informative": [0, 0, 1], "constant": [9, 9, 9]})
+    state = CandidateState([0, 1, 2], np.array([0.9, 0.05, 0.05]), set(), {})
+    policy = GreedyCoveragePolicy(
+        costs={"informative": 1, "constant": 100}, objective="entropy"
+    )
+    assert policy.suggest(df, state).col == "informative"
+
+
+@pytest.mark.parametrize("strategy", ["ga", "hybrid"])
+def test_infeasible_population(strategy):
+    with pytest.raises(ValueError, match="infeasible"):
+        SetCoverProblem({"a": [1]}, universe=[1, 2]).solve(strategy, time_limit=0.01)

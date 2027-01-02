@@ -93,8 +93,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   CI/docs/release workflows with `run-preen` conformance in the gate, `pyright`
   and `pydoclint` in the gate, PEP 735 dependency groups in place of the `dev`
   and `docs` extras, and PEP 639 license metadata. The canon ruff rule set
-  widened (PTH, RET, PERF, ARG, SLF, and friends); the CI matrix now tests
-  Python 3.11 and 3.14.
+  widened (PTH, RET, PERF, ARG, SLF, and friends); CI tests Python 3.14 and 3.15.
 - Docstrings converted from numpy to Google style. This is what made
   `pydoclint` able to parse them at all; in google mode it could not read
   numpy sections and so reported zero problems on a codebase with 22 real
