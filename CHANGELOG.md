@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-02
+
+- Require Python 3.14 or later.
+
 ### Added
 
 - **`rowvoi.rag`** — the two existing engines applied to retrieval, as an
@@ -130,5 +134,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial release: deterministic minimal keys via set cover, mutual-information
   policies, and interactive disambiguation sessions.
 
-[Unreleased]: https://github.com/gojiplus/rowvoi/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/gojiplus/rowvoi/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/gojiplus/rowvoi/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/gojiplus/rowvoi/releases/tag/v0.2.0
