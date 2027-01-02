@@ -55,7 +55,7 @@ optimization = [
     "pulp[cbc]>=4.3.1",
 ]
 claude = [
-    "anthropic>=2.20.0",
+    "anthropic>=2.25.0",
 ]
 examples = [
     "scikit-learn>=1.10.0",
@@ -144,9 +144,9 @@ module-root = ""
 [dependency-groups]
 docs = ["sphinx>=8", "furo", "myst-parser", "sphinx-copybutton", "py-canon @ git+https://github.com/gojiplus/py-canon@v1"]
 dev = [
-    "ruff>=0.17.7",
+    "ruff>=0.17.8",
     "pyright>=1.1.390",
-    "pydoclint>=0.5",
+    "pydoclint>=0.12.1",
     "deptry>=0.20.0",
     "twine>=4.0.0",
     { include-group = "test" },
