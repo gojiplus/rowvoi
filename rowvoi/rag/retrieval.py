@@ -74,10 +74,6 @@ class RetrievalSession:
         noise: Probability a probe returns something other than predicted.
             Leave at 0 only if the outcome predictions are exact; retrieval
             rarely is
-
-    Raises:
-        ValueError: If `prior` has the wrong length, or is negative or
-            all-zero.
     """
 
     def __init__(
@@ -233,7 +229,14 @@ class RetrievalSession:
         return self._history
 
     def reset(self, *, prior: Sequence[float] | None = None) -> None:
-        """Clear history and return to the initial (or a new) prior."""
+        """Clear history and return to the initial (or a new) prior.
+
+        Args:
+            prior: Optional replacement weights for this reset.
+
+        Raises:
+            ValueError: If prior weights are invalid or do not match the candidates.
+        """
         if prior is None:
             prior = self._initial_prior
         n = len(self.outcomes)

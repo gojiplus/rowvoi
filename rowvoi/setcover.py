@@ -257,7 +257,6 @@ class SetCoverProblem:
         Raises:
             ValueError: For an unknown strategy or infeasible coverage target.
             TimeoutError: If exhaustive search runs out of time.
-            SolverUnavailableError: If the ILP solver cannot prove optimality.
         """
         if strategy in {"exact", "ilp", "ga", "hybrid"}:
             if not self.universe or epsilon >= 1:
