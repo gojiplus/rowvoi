@@ -8,8 +8,7 @@ historical data. This is prediction conditioned on evidence, not guessing.
 DataFrame, then uses a :class:`~rowvoi.core.CandidateState` -- which columns
 have been observed and with what values -- to rank the remaining columns by
 expected information gain about the true row. Unlike the model-free policies,
-it carries a noise model, so an observation that disagrees with a candidate
-reduces that candidate's probability rather than eliminating it.
+it accounts for noise when ranking features. Observations still filter by exact match.
 
 Typical uses: interactive interviews (given the answers so far, which question
 tells you most?), sequential experiments, adaptive diagnosis.
@@ -195,6 +194,8 @@ class RowVoiModel:
             )
         # Compute mass of other candidate values in global distribution.
         candidate_values = list(candidate_values)
+        if len(candidate_values) == 1 and true_value in candidate_values:
+            return {true_value: 1.0}
         mass_other = sum(freqs[v] for v in candidate_values if v != true_value)
         dist: dict[object, float] = {}
         for v in candidate_values:
@@ -350,7 +351,7 @@ class RowVoiModel:
         if candidate_cols is None:
             candidate_cols = [c for c in df.columns if c not in state.observed_cols]
         else:
-            candidate_cols = list(candidate_cols)
+            candidate_cols = [c for c in candidate_cols if c not in state.observed_cols]
         if not candidate_cols:
             return None
         # Ensure model has been fit

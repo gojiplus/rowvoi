@@ -281,7 +281,7 @@ class DisambiguationSession:
                 break
 
             # Look up true value
-            true_value = self.df.loc[true_row, suggestion.col]
+            true_value = self.df[suggestion.col].iloc[true_row]
 
             # Observe and update
             self.observe(suggestion.col, true_value)

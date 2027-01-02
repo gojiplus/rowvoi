@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.0] - 2027-01-02
 
+- Stop repeated queries, preserve retrieval priors and use positional row indices.
+- Handle noisy constant columns and free sets, and rank by expected information gain.
+- Report infeasible or interrupted exact searches instead of returning an approximation.
 - Require Python 3.14 or later.
 
 ### Added
@@ -134,6 +137,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial release: deterministic minimal keys via set cover, mutual-information
   policies, and interactive disambiguation sessions.
 
-[Unreleased]: https://github.com/gojiplus/rowvoi/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/gojiplus/rowvoi/compare/v0.2.0...v0.3.0
+[Unreleased]: https://github.com/gojiplus/rowvoi/commits/main
+[0.3.0]: https://github.com/gojiplus/rowvoi/pull/63
 [0.2.0]: https://github.com/gojiplus/rowvoi/releases/tag/v0.2.0

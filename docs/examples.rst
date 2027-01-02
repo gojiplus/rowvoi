@@ -132,8 +132,7 @@ Model-based selection
 ---------------------
 
 :class:`~rowvoi.RowVoiModel` learns value frequencies from historical data and
-carries a noise model, so a disagreeing observation lowers a candidate's
-probability instead of eliminating it.
+uses a noise model to rank questions. The session still filters rows by exact match.
 
 .. testcode::
 

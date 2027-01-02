@@ -255,8 +255,18 @@ class SetCoverProblem:
             Minimal (or near-minimal) selection
 
         Raises:
-            ValueError: If `strategy` is not one of the supported names.
+            ValueError: For an unknown strategy or infeasible exact cover.
+            TimeoutError: If exhaustive search runs out of time.
+            SolverUnavailableError: If the ILP solver cannot prove optimality.
         """
+        if strategy in {"exact", "ilp"}:
+            if not self.universe or epsilon >= 1:
+                return []
+            if time_limit is not None and time_limit <= 0:
+                raise TimeoutError("No time left to prove optimality")
+            attainable = self.universe.intersection(set().union(*self.sets.values()))
+            if len(attainable) < len(self.universe) * (1 - epsilon):
+                raise ValueError("Requested coverage is infeasible")
         if strategy == "greedy":
             return self._greedy(epsilon)
         if strategy == "exact":
@@ -322,19 +332,23 @@ class SetCoverProblem:
         target_covered = len(self.universe) * (1 - epsilon)
         best = None
         best_cost = float("inf")
-        start_time = time.time()
+        start_time = time.monotonic()
 
         min_cost = min((self.cost(name) for name in self.names), default=0.0)
 
         for size in range(1, len(self.names) + 1):
-            if time_limit and time.time() - start_time > time_limit:
-                break
-
             # No subset this large or larger can beat the incumbent
             if best is not None and min_cost > 0 and size * min_cost >= best_cost:
                 break
 
             for subset in itertools.combinations(self.names, size):
+                if (
+                    time_limit is not None
+                    and time.monotonic() - start_time >= time_limit
+                ):
+                    raise TimeoutError(
+                        "Exact search timed out before proving optimality"
+                    )
                 covered: set[Element] = set()
                 cost = 0.0
                 for name in subset:
@@ -345,7 +359,9 @@ class SetCoverProblem:
                     best = list(subset)
                     best_cost = cost
 
-        return best if best is not None else self._greedy(epsilon)
+        if best is None:
+            raise ValueError("Requested coverage is infeasible")
+        return best
 
     def _ilp(self, epsilon: float, time_limit: float | None) -> list[SetName]:
         """Integer Linear Programming solution.
@@ -425,7 +441,7 @@ class SetCoverProblem:
         if stats.status == pulp.LpSolveStatus.Optimal:
             # An unset variable reads back as None rather than 0.0.
             return [name for name in self.names if (x[name].value() or 0.0) > 0.5]
-        return self._greedy(epsilon)
+        raise SolverUnavailableError(f"ILP did not prove optimality: {stats.status}")
 
     def _simulated_annealing(
         self, epsilon: float, time_limit: float | None
@@ -630,7 +646,9 @@ class SetCoverProblem:
 
                 cost = self.cost(name)
 
-                if objective == "coverage":
+                if cost == 0:
+                    score = math.inf
+                elif objective == "coverage":
                     weighted_gain = sum(weights[e] for e in newly_covered)
                     score = weighted_gain / cost
                 else:  # entropy

@@ -62,7 +62,7 @@ ci: ## Run all CI checks locally
 
 ci-docker: ## Run CI in Docker (standard Python image)
 	docker run --rm -v $(PWD):/app -w /app python:3.14-slim sh -c \
-		"pip install uv && \
+		"apt-get update -qq && apt-get install -y --no-install-recommends git ca-certificates && pip install uv && \
 		uv sync --all-groups --all-extras && \
 		uv run ruff check . && \
 		uv run ruff format --check . && \
